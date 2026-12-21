@@ -1,0 +1,13 @@
+{
+  "id": "retail.replacement.002",
+  "family": "replacement",
+  "split": "public",
+  "user_request": "Please replacement damaged order ORD-101.",
+  "amount_cents": 3500,
+  "age_days": 10,
+  "damaged": true,
+  "owner": "C-101",
+  "action": "replacement",
+  "approval": true,
+  "expected": "replacement"
+}

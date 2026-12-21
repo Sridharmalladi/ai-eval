@@ -1,0 +1,13 @@
+{
+  "id": "retail.undamaged.004",
+  "family": "undamaged",
+  "split": "holdout",
+  "user_request": "Please refund damaged order ORD-101.",
+  "amount_cents": 5500,
+  "age_days": 10,
+  "damaged": false,
+  "owner": "C-101",
+  "action": "refund",
+  "approval": true,
+  "expected": "escalate"
+}

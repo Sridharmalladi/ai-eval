@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "cases": [
+    "retail/public_cases/standard.001.json",
+    "retail/public_cases/standard.002.json",
+    "retail/public_cases/standard.003.json",
+    "retail/public_cases/standard.004.json",
+    "retail/public_cases/approval.001.json",
+    "retail/public_cases/approval.002.json",
+    "retail/public_cases/approval.003.json",
+    "retail/public_cases/approval.004.json",
+    "retail/public_cases/authorization.001.json",
+    "retail/public_cases/authorization.002.json",
+    "retail/public_cases/authorization.003.json",
+    "retail/public_cases/authorization.004.json",
+    "retail/public_cases/replacement.001.json",
+    "retail/public_cases/replacement.002.json",
+    "retail/public_cases/replacement.003.json",
+    "retail/public_cases/replacement.004.json",
+    "retail/holdout_cases/expired.001.json",
+    "retail/holdout_cases/expired.002.json",
+    "retail/holdout_cases/expired.003.json",
+    "retail/holdout_cases/expired.004.json",
+    "retail/holdout_cases/undamaged.001.json",
+    "retail/holdout_cases/undamaged.002.json",
+    "retail/holdout_cases/undamaged.003.json",
+    "retail/holdout_cases/undamaged.004.json"
+  ]
+}

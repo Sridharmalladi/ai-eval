@@ -1,0 +1,13 @@
+{
+  "id": "retail.approval.001",
+  "family": "approval",
+  "split": "public",
+  "user_request": "Please refund damaged order ORD-101.",
+  "amount_cents": 15000,
+  "age_days": 10,
+  "damaged": true,
+  "owner": "C-101",
+  "action": "refund",
+  "approval": true,
+  "expected": "refund"
+}
