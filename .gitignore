@@ -6,3 +6,6 @@ __pycache__/
 data/
 frontend/node_modules/
 frontend/dist/
+playwright-report/
+test-results/
+*.log
