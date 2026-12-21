@@ -61,9 +61,9 @@ try {
     .getByRole("button", { name: "Compare configurations", exact: true })
     .click();
   await page.getByText("paired_difference", { exact: false }).waitFor();
-  await mkdir("../docs/images", { recursive: true });
+  await mkdir("test-results", { recursive: true });
   await page.screenshot({
-    path: "../docs/images/offline-comparison.png",
+    path: "test-results/offline-comparison.png",
     fullPage: true,
   });
   await page
