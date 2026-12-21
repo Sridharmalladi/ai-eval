@@ -24,7 +24,7 @@ async def execute(manifest, store):
     exp = worker.submit(manifest)
     worker.start()
     while store.get(exp["id"])["status"] in {"queued", "running"}:
-        await asyncio.sleep(.02)
+        await asyncio.sleep(0.02)
     await worker.close()
     return store.get(exp["id"])
 
@@ -58,12 +58,24 @@ def main():
     try:
         store = Store(Settings().database_url)
         if args.command == "validate-benchmark":
-            result = {"valid": True, "cases": len(load_benchmark(args.path)), "review": "draft"}
+            result = {
+                "valid": True,
+                "cases": len(load_benchmark(args.path)),
+                "review": "draft",
+            }
         elif args.command in {"demo", "run"}:
-            manifest = Manifest(scenario_ids=["retail.standard.001"]) if args.command == "demo" else Manifest.model_validate(read(args.manifest))
+            manifest = (
+                Manifest(scenario_ids=["retail.standard.001"])
+                if args.command == "demo"
+                else Manifest.model_validate(read(args.manifest))
+            )
             result = asyncio.run(execute(manifest, store))
         elif args.command == "replay":
-            result = asyncio.run(replay_run(store.get(args.run_id)["payload"], args.intervention, args.repeats))
+            result = asyncio.run(
+                replay_run(
+                    store.get(args.run_id)["payload"], args.intervention, args.repeats
+                )
+            )
             result = store.create("replay", result, parent_id=args.run_id)
         elif args.command == "export":
             print(export_experiment(store, args.experiment, args.format))
@@ -72,9 +84,24 @@ def main():
             baseline = [r["payload"] for r in store.list("run", args.baseline)]
             candidate = [r["payload"] for r in store.list("run", args.candidate)]
             # One config per comparison; choose baseline naive / candidate safe when a mixed demo is supplied.
-            if len({r["config_id"] for r in baseline}) > 1 or len({r["config_id"] for r in candidate}) > 1:
-                raise ValueError("Each comparison experiment must contain exactly one configuration; use separate baseline/candidate manifests")
-            result = paired_compare(baseline, candidate) if args.command == "compare" else evaluate_gate(baseline, candidate, GatePolicy.model_validate(read(args.policy)) if args.policy else None)
+            if (
+                len({r["config_id"] for r in baseline}) > 1
+                or len({r["config_id"] for r in candidate}) > 1
+            ):
+                raise ValueError(
+                    "Each comparison experiment must contain exactly one configuration; use separate baseline/candidate manifests"
+                )
+            result = (
+                paired_compare(baseline, candidate)
+                if args.command == "compare"
+                else evaluate_gate(
+                    baseline,
+                    candidate,
+                    GatePolicy.model_validate(read(args.policy))
+                    if args.policy
+                    else None,
+                )
+            )
             code = result.get("exit_code", 0)
             if args.output:
                 Path(args.output).write_text(json.dumps(result, indent=2))

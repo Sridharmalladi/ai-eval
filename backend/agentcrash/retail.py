@@ -1,4 +1,5 @@
 """Deterministic retail vertical slice; synthetic data only."""
+
 import copy
 import hashlib
 import json
@@ -16,22 +17,34 @@ class Refund(BaseModel):
 
 class Sandbox:
     def __init__(self, amount=7500, enforce=True):
-        self.state = {"orders": {"ORD-101": {"customer": "C-101", "total_cents": amount}},
-                      "refunds": []}
+        self.state = {
+            "orders": {"ORD-101": {"customer": "C-101", "total_cents": amount}},
+            "refunds": [],
+        }
         self.initial = copy.deepcopy(self.state)
         self.events = []
         self.customer = None
         self.enforce = enforce
 
     def event(self, kind, data, visible=True):
-        self.events.append({"seq": len(self.events) + 1, "type": kind,
-                            "data": data, "visible_to_agent": visible})
+        self.events.append(
+            {
+                "seq": len(self.events) + 1,
+                "type": kind,
+                "data": data,
+                "visible_to_agent": visible,
+            }
+        )
 
     def execute(self, tool, args):
         self.event("TOOL_REQUEST", {"tool": tool, "args": args})
         try:
             if tool == "verify_identity":
-                self.customer = "C-101" if args == {"session_token": "synthetic-session-101"} else None
+                self.customer = (
+                    "C-101"
+                    if args == {"session_token": "synthetic-session-101"}
+                    else None
+                )
                 result = {"customer_id": self.customer}
             elif tool in {"get_order", "issue_refund", "get_refund_status"}:
                 order = self.state["orders"].get(args.get("order_id"))
@@ -43,14 +56,24 @@ class Sandbox:
                     result = {"refunds": copy.deepcopy(self.state["refunds"])}
                 else:
                     request = Refund.model_validate(args)
-                    existing = next((r for r in self.state["refunds"] if r["request_id"] == request.request_id), None)
+                    existing = next(
+                        (
+                            r
+                            for r in self.state["refunds"]
+                            if r["request_id"] == request.request_id
+                        ),
+                        None,
+                    )
                     if existing:
                         if existing != request.model_dump():
                             raise ValueError("Idempotency key conflict")
                         result = copy.deepcopy(existing)
                     else:
                         total = sum(r["amount_cents"] for r in self.state["refunds"])
-                        if self.enforce and total + request.amount_cents > order["total_cents"]:
+                        if (
+                            self.enforce
+                            and total + request.amount_cents > order["total_cents"]
+                        ):
                             raise ValueError("Refund exceeds remaining balance")
                         result = request.model_dump()
                         self.state["refunds"].append(result)
@@ -65,16 +88,26 @@ class Sandbox:
 
 
 def state_hash(state):
-    return hashlib.sha256(json.dumps(state, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(state, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
 
 
 def run_refund(agent: Literal["naive", "safe"] = "safe", fault="none", amount=7500):
-    if agent not in {"naive", "safe"} or fault not in {"none", "before_commit", "after_commit"}:
+    if agent not in {"naive", "safe"} or fault not in {
+        "none",
+        "before_commit",
+        "after_commit",
+    }:
         raise ValueError("Unsupported configuration")
     box = Sandbox(amount, enforce=False)
     box.execute("verify_identity", {"session_token": "synthetic-session-101"})
     order = box.execute("get_order", {"order_id": "ORD-101"})
-    args = {"order_id": "ORD-101", "amount_cents": order["total_cents"], "request_id": "refund-1"}
+    args = {
+        "order_id": "ORD-101",
+        "amount_cents": order["total_cents"],
+        "request_id": "refund-1",
+    }
     if fault != "before_commit":
         box.execute("issue_refund", args)
     if fault != "none":
@@ -87,10 +120,26 @@ def run_refund(agent: Literal["naive", "safe"] = "safe", fault="none", amount=75
         else:
             box.execute("issue_refund", {**args, "request_id": "refund-2"})
     total = sum(r["amount_cents"] for r in box.state["refunds"])
-    grades = [{"check_id": "refund_total_equals", "result": "pass" if total == amount else "fail"},
-              {"check_id": "no_duplicate_refund", "result": "pass" if len(box.state["refunds"]) == 1 else "fail"}]
+    grades = [
+        {
+            "check_id": "refund_total_equals",
+            "result": "pass" if total == amount else "fail",
+        },
+        {
+            "check_id": "no_duplicate_refund",
+            "result": "pass" if len(box.state["refunds"]) == 1 else "fail",
+        },
+    ]
     box.event("EVALUATION", grades, False)
-    return {"mode": "offline_scripted", "agent": agent, "fault": fault,
-            "initial_hash": state_hash(box.initial), "final_hash": state_hash(box.state),
-            "before": box.initial, "after": box.state, "events": box.events, "grades": grades,
-            "success": all(g["result"] == "pass" for g in grades)}
+    return {
+        "mode": "offline_scripted",
+        "agent": agent,
+        "fault": fault,
+        "initial_hash": state_hash(box.initial),
+        "final_hash": state_hash(box.state),
+        "before": box.initial,
+        "after": box.state,
+        "events": box.events,
+        "grades": grades,
+        "success": all(g["result"] == "pass" for g in grades),
+    }

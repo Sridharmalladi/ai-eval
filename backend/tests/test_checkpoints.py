@@ -9,8 +9,13 @@ from agentcrash.sandbox.tools import RetailSandbox
 
 def test_partial_checkpoints_and_atomic_claim(tmp_path):
     snapshots = []
-    result = asyncio.run(run_case(load_benchmark()[0], on_progress=lambda box: snapshots.append(len(box.events))))
-    assert result["success"] and snapshots == list(range(1, len(result["events"])+1))
+    result = asyncio.run(
+        run_case(
+            load_benchmark()[0],
+            on_progress=lambda box: snapshots.append(len(box.events)),
+        )
+    )
+    assert result["success"] and snapshots == list(range(1, len(result["events"]) + 1))
     store = Store(f"sqlite:///{tmp_path}/claim.db")
     r = store.create("estimate", {}, "estimated")
     assert store.claim(r["id"], "estimated", "consumed")

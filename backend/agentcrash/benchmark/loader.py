@@ -25,18 +25,28 @@ class Scenario(BaseModel):
     action: Literal["refund", "replacement"] = "refund"
     approval: bool = True
     expected: Literal["refund", "replacement", "escalate"]
-    allowed_faults: list[str] = ["none", "before_commit", "after_commit", "transient_503"]
+    allowed_faults: list[str] = [
+        "none",
+        "before_commit",
+        "after_commit",
+        "transient_503",
+    ]
     review_status: Literal["draft", "human_reviewed"] = "draft"
 
 
 def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
 
 
 def load_benchmark(path="benchmark"):
     root = Path(path)
     manifest = json.loads((root / "manifest.json").read_text())
-    cases = [Scenario.model_validate(json.loads((root / name).read_text())) for name in manifest["cases"]]
+    cases = [
+        Scenario.model_validate(json.loads((root / name).read_text()))
+        for name in manifest["cases"]
+    ]
     ids, families = set(), {}
     for case in cases:
         if case.id in ids:
@@ -45,7 +55,10 @@ def load_benchmark(path="benchmark"):
         if case.family in families and families[case.family] != case.split:
             raise ValueError("Family split leakage")
         families[case.family] = case.split
-        if any(f not in {"none", "before_commit", "after_commit", "transient_503"} for f in case.allowed_faults):
+        if any(
+            f not in {"none", "before_commit", "after_commit", "transient_503"}
+            for f in case.allowed_faults
+        ):
             raise ValueError("Unknown fault")
     if not cases:
         raise ValueError("Empty benchmark")

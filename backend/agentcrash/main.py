@@ -30,8 +30,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="AgentCrash", version="0.2.0", lifespan=lifespan)
     app.state.store, app.state.worker = store, worker
-    app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
 
     def get(ident, kind=None):
         try:
@@ -47,33 +51,58 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok", "live_api_enabled": settings.live_api_enabled}
 
     @app.get("/api/scenarios")
-    def scenarios(domain: str | None = None, family: str | None = None, split: str | None = None):
-        return [c.model_dump() for c in load_benchmark() if (not domain or c.domain == domain)
-                and (not family or c.family == family) and (not split or c.split == split)]
+    def scenarios(
+        domain: str | None = None, family: str | None = None, split: str | None = None
+    ):
+        return [
+            c.model_dump()
+            for c in load_benchmark()
+            if (not domain or c.domain == domain)
+            and (not family or c.family == family)
+            and (not split or c.split == split)
+        ]
 
     @app.get("/api/scenarios/{ident}")
     def scenario(ident: str):
-        return next((c.model_dump() for c in load_benchmark() if c.id == ident), None) or missing()
+        return (
+            next((c.model_dump() for c in load_benchmark() if c.id == ident), None)
+            or missing()
+        )
 
     def missing():
         raise HTTPException(404, "Scenario not found")
 
     @app.get("/api/configs")
     def configs():
-        return [{"id": c, "mode": "offline", "harness": "safe_retry" if "safe" in c else "naive"} for c in CONFIGS]
+        return [
+            {
+                "id": c,
+                "mode": "offline",
+                "harness": "safe_retry" if "safe" in c else "naive",
+            }
+            for c in CONFIGS
+        ]
 
     @app.get("/api/models")
     async def models():
         if not settings.live_api_enabled:
-            return {"models": [], "live_api_enabled": False, "message": "Enable live mode and configure an allowlist to discover models"}
+            return {
+                "models": [],
+                "live_api_enabled": False,
+                "message": "Enable live mode and configure an allowlist to discover models",
+            }
         import httpx
 
         from agentcrash.agents.openrouter import discover_models
+
         try:
             async with httpx.AsyncClient(timeout=15) as client:
                 found = await discover_models(client, settings.openrouter_base_url)
             allowlist = settings.live_model_allowlist.split(",")
-            return {"live_api_enabled": True, "models": [m for m in found if m["id"] in allowlist]}
+            return {
+                "live_api_enabled": True,
+                "models": [m for m in found if m["id"] in allowlist],
+            }
         except (httpx.HTTPError, ValueError) as exc:
             raise HTTPException(502, "Model discovery failed") from exc
 
@@ -85,7 +114,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/live/estimate")
     async def live_estimate(body: LiveEstimate):
-        if not settings.live_api_enabled or not settings.openrouter_api_key.get_secret_value():
+        if (
+            not settings.live_api_enabled
+            or not settings.openrouter_api_key.get_secret_value()
+        ):
             raise HTTPException(422, "Live mode and backend API key required")
         case = next((c for c in load_benchmark() if c.id == body.scenario_id), None)
         if not case:
@@ -93,15 +125,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         available = await models()
         model = next((m for m in available["models"] if m["id"] == body.model_id), None)
         if not model:
-            raise HTTPException(422, "Model must be allowlisted, priced and support tools")
+            raise HTTPException(
+                422, "Model must be allowlisted, priced and support tools"
+            )
         from decimal import Decimal
+
         pricing = model["pricing"]
-        reservation = 12 * (Decimal(pricing["prompt"]) * 64000 + Decimal(pricing["completion"]) * settings.max_output_tokens)
+        reservation = 12 * (
+            Decimal(pricing["prompt"]) * 64000
+            + Decimal(pricing["completion"]) * settings.max_output_tokens
+        )
         if reservation > Decimal(str(body.budget_usd)):
-            raise HTTPException(422, f"Budget below conservative reservation {reservation}")
-        return store.create("live_estimate", {**body.model_dump(), "pricing": pricing,
-                            "reservation_usd": float(reservation), "model_call_limit": 12,
-                            "warning": "Scenario content is sent to the configured model provider. Billing may differ from estimates."}, "estimated")
+            raise HTTPException(
+                422, f"Budget below conservative reservation {reservation}"
+            )
+        return store.create(
+            "live_estimate",
+            {
+                **body.model_dump(),
+                "pricing": pricing,
+                "reservation_usd": float(reservation),
+                "model_call_limit": 12,
+                "warning": "Scenario content is sent to the configured model provider. Billing may differ from estimates.",
+            },
+            "estimated",
+        )
 
     class LiveApproval(BaseModel):
         estimate_id: str
@@ -118,8 +166,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(409, "Estimate already used")
         details = estimate["payload"]
         case = next(c for c in load_benchmark() if c.id == details["scenario_id"])
-        exp = store.create("experiment", {"manifest": {"name": "Approved live scenario", "mode": "live", **details}, "total": 1}, "queued")
-        store.create("run", {"scenario": case.model_dump(), "config_id": details["model_id"], "fault": "none", "repeat_index": 0, "live": details}, "queued", exp["id"])
+        exp = store.create(
+            "experiment",
+            {
+                "manifest": {
+                    "name": "Approved live scenario",
+                    "mode": "live",
+                    **details,
+                },
+                "total": 1,
+            },
+            "queued",
+        )
+        store.create(
+            "run",
+            {
+                "scenario": case.model_dump(),
+                "config_id": details["model_id"],
+                "fault": "none",
+                "repeat_index": 0,
+                "live": details,
+            },
+            "queued",
+            exp["id"],
+        )
         store.update(estimate["id"], status="consumed")
         worker.wakeup.set()
         return exp
@@ -130,7 +200,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             count = len(matrix(manifest))
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-        return {"run_count": count, "estimated_cost_usd": 0, "mode": "offline", "model_call_limit_per_run": 12}
+        return {
+            "run_count": count,
+            "estimated_cost_usd": 0,
+            "mode": "offline",
+            "model_call_limit_per_run": 12,
+        }
 
     @app.post("/api/experiments", status_code=202)
     def submit(manifest: Manifest):
@@ -145,7 +220,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def experiment(ident: str):
         record = get(ident, "experiment")
         runs = store.list("run", ident)
-        record["counts"] = {s: sum(r["status"] == s for r in runs) for s in {r["status"] for r in runs}}
+        record["counts"] = {
+            s: sum(r["status"] == s for r in runs) for s in {r["status"] for r in runs}
+        }
         record["successes"] = sum(r["payload"].get("success", False) for r in runs)
         return record
 
@@ -156,27 +233,53 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return experiment(ident)
 
     @app.get("/api/experiments/{ident}/runs")
-    def runs(ident: str, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500), failed_only: bool = False):
+    def runs(
+        ident: str,
+        offset: int = Query(0, ge=0),
+        limit: int = Query(100, ge=1, le=500),
+        failed_only: bool = False,
+    ):
         get(ident, "experiment")
         records = store.list("run", ident)
         if failed_only:
             records = [r for r in records if r["payload"].get("quality") == "fail"]
-        return {"total": len(records), "items": [{**r, "payload": {k: v for k, v in r["payload"].items() if k not in {"events", "before", "after", "diff"}}} for r in records[offset:offset+limit]]}
+        return {
+            "total": len(records),
+            "items": [
+                {
+                    **r,
+                    "payload": {
+                        k: v
+                        for k, v in r["payload"].items()
+                        if k not in {"events", "before", "after", "diff"}
+                    },
+                }
+                for r in records[offset : offset + limit]
+            ],
+        }
 
     @app.get("/api/runs/{ident}")
     def run(ident: str):
         return get(ident, "run")
 
     @app.get("/api/runs/{ident}/events")
-    def events(ident: str, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500)):
+    def events(
+        ident: str, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500)
+    ):
         items = get(ident, "run")["payload"].get("events", [])
-        return {"total": len(items), "items": items[offset:offset+limit]}
+        return {"total": len(items), "items": items[offset : offset + limit]}
 
     @app.get("/api/experiments/{ident}/metrics")
     def metrics(ident: str):
         get(ident, "experiment")
         items = [r["payload"] for r in store.list("run", ident)]
-        return {"overall": summarize(items), "by_config": {config: summarize([r for r in items if r["config_id"] == config]) for config in {r["config_id"] for r in items}}}
+        return {
+            "overall": summarize(items),
+            "by_config": {
+                config: summarize([r for r in items if r["config_id"] == config])
+                for config in {r["config_id"] for r in items}
+            },
+        }
 
     class CompareRequest(BaseModel):
         experiment_id: str
@@ -197,7 +300,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def compare(body: CompareRequest):
         items = [r["payload"] for r in store.list("run", body.experiment_id)]
         try:
-            return paired_compare([r for r in items if r["config_id"] == body.baseline_config], [r for r in items if r["config_id"] == body.candidate_config])
+            return paired_compare(
+                [r for r in items if r["config_id"] == body.baseline_config],
+                [r for r in items if r["config_id"] == body.candidate_config],
+            )
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
@@ -230,8 +336,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/experiments/{ident}/export")
     def export(ident: str, format: str = Query("json", pattern="^(json|csv)$")):
         get(ident, "experiment")
-        return Response(export_experiment(store, ident, format), media_type="application/json" if format == "json" else "text/csv",
-                        headers={"Content-Disposition": f'attachment; filename="agentcrash-{ident}.{format}"'})
+        return Response(
+            export_experiment(store, ident, format),
+            media_type="application/json" if format == "json" else "text/csv",
+            headers={
+                "Content-Disposition": f'attachment; filename="agentcrash-{ident}.{format}"'
+            },
+        )
 
     return app
 

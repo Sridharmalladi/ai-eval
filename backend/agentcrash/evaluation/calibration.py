@@ -35,16 +35,26 @@ def parse_judge(raw):
 
 def agreement(pairs):
     # Only paired observed labels count; abstentions remain visible through coverage.
-    valid = [(human, judge) for human, judge in pairs if human is not None and judge is not None]
+    valid = [
+        (human, judge)
+        for human, judge in pairs
+        if human is not None and judge is not None
+    ]
     tp = sum(h and j for h, j in valid)
     tn = sum(not h and not j for h, j in valid)
     fp = sum(not h and j for h, j in valid)
     fn = sum(h and not j for h, j in valid)
     n = len(valid)
-    observed = (tp+tn)/n if n else None
-    expected = ((tp+fn)*(tp+fp)+(tn+fp)*(tn+fn))/(n*n) if n else None
-    return {"paired_labels": n, "coverage": n/len(pairs) if pairs else None,
-            "confusion_matrix": {"tp": tp, "tn": tn, "fp": fp, "fn": fn},
-            "sensitivity": tp/(tp+fn) if tp+fn else None, "specificity": tn/(tn+fp) if tn+fp else None,
-            "kappa": (observed-expected)/(1-expected) if expected is not None and expected < 1 else None,
-            "inter_human_reliability": "unmeasured unless independent reviewers are supplied"}
+    observed = (tp + tn) / n if n else None
+    expected = ((tp + fn) * (tp + fp) + (tn + fp) * (tn + fn)) / (n * n) if n else None
+    return {
+        "paired_labels": n,
+        "coverage": n / len(pairs) if pairs else None,
+        "confusion_matrix": {"tp": tp, "tn": tn, "fp": fp, "fn": fn},
+        "sensitivity": tp / (tp + fn) if tp + fn else None,
+        "specificity": tn / (tn + fp) if tn + fp else None,
+        "kappa": (observed - expected) / (1 - expected)
+        if expected is not None and expected < 1
+        else None,
+        "inter_human_reliability": "unmeasured unless independent reviewers are supplied",
+    }

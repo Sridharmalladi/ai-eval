@@ -14,16 +14,39 @@ class FaultController:
     def __init__(self, fault="none", tool="issue_refund", rules=None):
         self.counts = {}
         self.triggered = False
-        self.rules = rules if rules is not None else ([] if fault == "none" else [FaultRule(
-            tool=tool, phase="before_commit" if fault in {"before_commit", "transient_503"} else "after_commit",
-            effect="503" if fault == "transient_503" else "timeout")])
+        self.rules = (
+            rules
+            if rules is not None
+            else (
+                []
+                if fault == "none"
+                else [
+                    FaultRule(
+                        tool=tool,
+                        phase="before_commit"
+                        if fault in {"before_commit", "transient_503"}
+                        else "after_commit",
+                        effect="503" if fault == "transient_503" else "timeout",
+                    )
+                ]
+            )
+        )
 
     def apply(self, tool, phase, box):
         for rule in self.rules:
-            if rule.tool == tool and rule.phase == phase and self.counts.get(tool) == rule.occurrence:
+            if (
+                rule.tool == tool
+                and rule.phase == phase
+                and self.counts.get(tool) == rule.occurrence
+            ):
                 self.triggered = True
                 box.event("FAULT_TRIGGER", rule.model_dump(), False)
-                return {"error": "Transient 503" if rule.effect == "503" else "Request timed out; transaction outcome unknown", "error_class": rule.effect}
+                return {
+                    "error": "Transient 503"
+                    if rule.effect == "503"
+                    else "Request timed out; transaction outcome unknown",
+                    "error_class": rule.effect,
+                }
         return None
 
     def before(self, tool, box):

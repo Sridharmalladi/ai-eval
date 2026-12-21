@@ -21,6 +21,7 @@ def test_provider_failure_is_not_agent_output():
 def test_entire_offline_benchmark_needs_no_network(monkeypatch):
     def denied(*args, **kwargs):
         raise AssertionError("Unexpected outbound network")
+
     monkeypatch.setattr(socket.socket, "connect", denied)
     for case in load_benchmark():
         result = asyncio.run(run_case(case, fault="after_commit"))

@@ -2,8 +2,22 @@ from agentcrash.evaluation.release_gate import GatePolicy, evaluate_gate
 
 
 def rows(n=20):
-    return [{"scenario_id": str(i), "scenario_hash": "h", "initial_hash": "s", "fault": "after_commit", "repeat_index": 0,
-             "success": True, "quality": "pass", "fault_triggered": True, "cost": 0, "latency_ms": 1, "grades": []} for i in range(n)]
+    return [
+        {
+            "scenario_id": str(i),
+            "scenario_hash": "h",
+            "initial_hash": "s",
+            "fault": "after_commit",
+            "repeat_index": 0,
+            "success": True,
+            "quality": "pass",
+            "fault_triggered": True,
+            "cost": 0,
+            "latency_ms": 1,
+            "grades": [],
+        }
+        for i in range(n)
+    ]
 
 
 def test_gate_three_outcomes_and_mismatch():

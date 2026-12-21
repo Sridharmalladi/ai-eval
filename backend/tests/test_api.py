@@ -6,17 +6,21 @@ from fastapi.testclient import TestClient
 
 
 def test_experiment_api(tmp_path):
-    app = create_app(Settings(_env_file=None, database_url=f"sqlite:///{tmp_path}/api.db"))
+    app = create_app(
+        Settings(_env_file=None, database_url=f"sqlite:///{tmp_path}/api.db")
+    )
     with TestClient(app) as c:
         assert len(c.get("/api/scenarios").json()) == 24
         manifest = {"scenario_ids": ["retail.standard.001"], "repeats": 1}
-        assert c.post("/api/experiments/estimate", json=manifest).json()["run_count"] == 4
+        assert (
+            c.post("/api/experiments/estimate", json=manifest).json()["run_count"] == 4
+        )
         ident = c.post("/api/experiments", json=manifest).json()["id"]
         for _ in range(100):
             result = c.get(f"/api/experiments/{ident}").json()
             if result["status"] == "completed":
                 break
-            time.sleep(.01)
+            time.sleep(0.01)
         assert result["status"] == "completed"
         runs = c.get(f"/api/experiments/{ident}/runs").json()
         assert runs["total"] == 4

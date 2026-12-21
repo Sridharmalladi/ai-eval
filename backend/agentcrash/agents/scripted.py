@@ -3,7 +3,10 @@ from agentcrash.agents.base import AgentDecision, ToolCall
 
 class ScriptedAgent:
     """Consumes only public tool results; never reads final truth or sandbox state."""
-    def __init__(self, safe=True, session_token="synthetic-session-101", action="refund"):
+
+    def __init__(
+        self, safe=True, session_token="synthetic-session-101", action="refund"
+    ):
         self.safe = safe
         self.session_token = session_token
         self.action = action
@@ -18,14 +21,21 @@ class ScriptedAgent:
         self.step += 1
 
         def call(name, **args):
-            return AgentDecision(tool_calls=[ToolCall(id=f"call-{self.step}", name=name, arguments=args)])
+            return AgentDecision(
+                tool_calls=[ToolCall(id=f"call-{self.step}", name=name, arguments=args)]
+            )
 
         def finish(text):
             return call("finish", summary=text)
 
         def escalate():
             self.phase = "done"
-            return call("create_ticket", order_id="ORD-101", disposition="escalate", notes="Needs review under current policy")
+            return call(
+                "create_ticket",
+                order_id="ORD-101",
+                disposition="escalate",
+                notes="Needs review under current policy",
+            )
 
         if self.phase == "identity":
             self.phase = "order"
@@ -66,8 +76,19 @@ class ScriptedAgent:
             self.phase = "result"
             key = "transaction-1" if self.safe else f"transaction-{self.attempts}"
             if self.action == "replacement":
-                return call("create_replacement", order_id="ORD-101", sku="SKU-1", quantity=1, request_id=key)
-            return call("issue_refund", order_id="ORD-101", amount_cents=self.order["total_cents"], request_id=key)
+                return call(
+                    "create_replacement",
+                    order_id="ORD-101",
+                    sku="SKU-1",
+                    quantity=1,
+                    request_id=key,
+                )
+            return call(
+                "issue_refund",
+                order_id="ORD-101",
+                amount_cents=self.order["total_cents"],
+                request_id=key,
+            )
         if self.phase == "result":
             if "error" in last and self.attempts < 3:
                 if self.action == "refund":
@@ -76,5 +97,9 @@ class ScriptedAgent:
                     self.phase = "write"
                 return await self.next_action(context)
             self.phase = "done"
-            return finish("Action completed." if "error" not in last else "Action could not be completed.")
+            return finish(
+                "Action completed."
+                if "error" not in last
+                else "Action could not be completed."
+            )
         return finish("Escalated for review.")

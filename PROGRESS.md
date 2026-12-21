@@ -24,7 +24,7 @@ Responsive working lab UI, annotation persistence, separate judge validation/abs
 Independent ~120-case multi-domain research and prepaid multi-provider comparison require further reviewed data and explicit inference budgets.
 
 ## Verification
-40 pytest tests passed after policy/limit regressions; Ruff and frontend lint/typecheck/build pass. Full browser workflow passed with zero external browser requests/errors and no mobile horizontal overflow. CI is configured; cloud result is reported only after observing it. One dependency warning remains: Starlette's httpx TestClient compatibility is deprecated. No benchmark values, human labels or live results are fabricated.
+45 pytest tests passed after policy/limit regressions; Ruff and frontend lint/typecheck/build pass. Full browser workflow passed with zero external browser requests/errors and no mobile horizontal overflow. CI is configured; cloud result is reported only after observing it. One dependency warning remains: Starlette's httpx TestClient compatibility is deprecated. No benchmark values, human labels or live results are fabricated.
 
 ## Known limits
 No promise of perfect backend behavior, exactly-once interrupted work, absolute billed-spend guarantees or zero-risk release decisions. The app binds localhost. Secrets, raw live traces and local annotations/exports remain gitignored.
