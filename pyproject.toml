@@ -2,7 +2,17 @@
 name = "agentcrash"
 version = "0.1.0"
 requires-python = ">=3.11,<3.13"
-dependencies = ["fastapi", "uvicorn", "pydantic-settings", "sqlalchemy>=2", "alembic"]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "pydantic-settings",
+    "sqlalchemy>=2",
+    "alembic",
+    "pyyaml>=6.0.5",
+    "httpx>=0.29.0",
+]
+[project.scripts]
+agentcrash = "agentcrash.cli:main"
 [dependency-groups]
 dev = ["pytest", "httpx", "ruff"]
 [build-system]

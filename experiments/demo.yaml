@@ -1,0 +1,8 @@
+name: retail-recovery-pilot
+scenario_filter: {domain: retail, split: public}
+config_ids: [scripted-naive-v1, scripted-safe-v1]
+faults: [none, after_commit]
+repeats: 3
+seed: 42
+mode: offline
+budget_usd: 0
