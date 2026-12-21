@@ -2,9 +2,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
 
 from agentcrash.benchmark.loader import load_benchmark
 from agentcrash.config import Settings
+from agentcrash.evaluation.calibration import Annotation
+from agentcrash.evaluation.release_gate import GatePolicy, evaluate_gate
+from agentcrash.evaluation.statistics import paired_compare, summarize
+from agentcrash.experiments.export import export_experiment
+from agentcrash.experiments.replay import replay_run
 from agentcrash.jobs.store import Store
 from agentcrash.jobs.worker import CONFIGS, Manifest, Worker, matrix
 
@@ -106,6 +113,67 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def events(ident: str, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500)):
         items = get(ident, "run")["payload"].get("events", [])
         return {"total": len(items), "items": items[offset:offset+limit]}
+
+    @app.get("/api/experiments/{ident}/metrics")
+    def metrics(ident: str):
+        get(ident, "experiment")
+        items = [r["payload"] for r in store.list("run", ident)]
+        return {"overall": summarize(items), "by_config": {config: summarize([r for r in items if r["config_id"] == config]) for config in CONFIGS}}
+
+    class CompareRequest(BaseModel):
+        experiment_id: str
+        baseline_config: str = "scripted-naive-v1"
+        candidate_config: str = "scripted-safe-v1"
+        policy: GatePolicy = Field(default_factory=GatePolicy)
+
+    @app.post("/api/gates")
+    def gates(body: CompareRequest):
+        get(body.experiment_id, "experiment")
+        items = [r["payload"] for r in store.list("run", body.experiment_id)]
+        a = [r for r in items if r["config_id"] == body.baseline_config]
+        b = [r for r in items if r["config_id"] == body.candidate_config]
+        result = evaluate_gate(a, b, body.policy)
+        return store.create("gate", result, parent_id=body.experiment_id)
+
+    @app.post("/api/compare")
+    def compare(body: CompareRequest):
+        items = [r["payload"] for r in store.list("run", body.experiment_id)]
+        try:
+            return paired_compare([r for r in items if r["config_id"] == body.baseline_config], [r for r in items if r["config_id"] == body.candidate_config])
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    class ReplayRequest(BaseModel):
+        run_id: str
+        intervention: str = "safe_retry"
+        repeats: int = Field(default=3, ge=1, le=20)
+
+    @app.post("/api/replays")
+    async def replays(body: ReplayRequest):
+        baseline = get(body.run_id, "run")["payload"]
+        try:
+            result = await replay_run(baseline, body.intervention, body.repeats)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return store.create("replay", result, parent_id=body.run_id)
+
+    @app.post("/api/annotations")
+    def annotate(body: Annotation):
+        run = get(body.run_id, "run")
+        ids = {e["id"] for e in run["payload"].get("events", [])}
+        if set(body.evidence_event_ids) - ids:
+            raise HTTPException(422, "Unknown evidence event")
+        return store.create("annotation", body.model_dump(), parent_id=body.run_id)
+
+    @app.get("/api/annotations")
+    def annotations():
+        return store.list("annotation")
+
+    @app.get("/api/experiments/{ident}/export")
+    def export(ident: str, format: str = Query("json", pattern="^(json|csv)$")):
+        get(ident, "experiment")
+        return Response(export_experiment(store, ident, format), media_type="application/json" if format == "json" else "text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="agentcrash-{ident}.{format}"'})
 
     return app
 
