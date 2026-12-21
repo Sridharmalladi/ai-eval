@@ -28,3 +28,6 @@ Independent ~120-case multi-domain research and prepaid multi-provider compariso
 
 ## Known limits
 No promise of perfect backend behavior, exactly-once interrupted work, absolute billed-spend guarantees or zero-risk release decisions. The app binds localhost. Secrets, raw live traces and local annotations/exports remain gitignored.
+
+## CI failure investigation — 2026-12-21
+Historical failed runs 50907789876, 50908298632 and 50908451631 failed during setup-uv post-job cache pruning (300-second cache-lock timeout), after application checks had passed. Latest three runs before this fix were green with uv caching disabled. Managed CI server lifecycle now prevents detached background processes and checks both services; failure artifacts retain diagnostics. Local suite: 47 tests passed, Ruff and frontend lint/typecheck/build passed; managed browser acceptance passed and both server ports were closed after exit. Cloud confirmation for this change follows the pushed workflow run.

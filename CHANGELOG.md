@@ -1,5 +1,11 @@
 # Changelog
 
+## CI lifecycle fix — 2026-12-21
+- Investigated three historical failures: setup-uv cache pruning waited 300 seconds on a cache lock held by a background uv server. Test/build/browser steps had succeeded.
+- Replaced detached workflow servers with a managed Python runner that checks API and UI readiness and terminates/reaps process groups even on failure.
+- Preserved failed server/browser diagnostics as seven-day workflow artifacts; retained disabled uv caching.
+- Added regression tests for server reaping and dead-server readiness.
+
 ## 0.2.0 — 2026-12-21
 - Added versioned draft retail benchmark, typed scoped tools, independent state, policy checks and idempotency.
 - Added explicit before/after-commit faults, native agent adapter protocol, scripted policies and bounded trace runner.
