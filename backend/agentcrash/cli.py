@@ -72,8 +72,8 @@ def main():
             baseline = [r["payload"] for r in store.list("run", args.baseline)]
             candidate = [r["payload"] for r in store.list("run", args.candidate)]
             # One config per comparison; choose baseline naive / candidate safe when a mixed demo is supplied.
-            baseline = [r for r in baseline if r["config_id"] == baseline[0]["config_id"]] if baseline else []
-            candidate = [r for r in candidate if r["config_id"] == candidate[0]["config_id"]] if candidate else []
+            if len({r["config_id"] for r in baseline}) > 1 or len({r["config_id"] for r in candidate}) > 1:
+                raise ValueError("Each comparison experiment must contain exactly one configuration; use separate baseline/candidate manifests")
             result = paired_compare(baseline, candidate) if args.command == "compare" else evaluate_gate(baseline, candidate, GatePolicy.model_validate(read(args.policy)) if args.policy else None)
             code = result.get("exit_code", 0)
             if args.output:

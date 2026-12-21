@@ -48,6 +48,10 @@ async def run_case(case, config="scripted-safe-v1", fault="none", repeat=0, canc
                         break
                 if box.finished or tools >= max_tools or status == "cancelled":
                     break
+    except ValueError as exc:
+        from agentcrash.experiments.budget import BudgetExhausted
+        status, stop = ("budget_exhausted", "budget_exhausted") if isinstance(exc, BudgetExhausted) else ("infra_error", type(exc).__name__)
+        box.event("INFRA_ERROR", {"error_class": type(exc).__name__}, False)
     except Exception as exc:  # noqa: BLE001 - preserve infrastructure failures at run boundary
         status, stop = "infra_error", type(exc).__name__
         box.event("INFRA_ERROR", {"error_class": type(exc).__name__}, False)
@@ -59,7 +63,7 @@ async def run_case(case, config="scripted-safe-v1", fault="none", repeat=0, canc
     return {"scenario_id": case.id, "family": case.family, "scenario": case.model_dump(),
             "scenario_hash": digest(case.model_dump()), "policy_hash": digest(box.dispatch("get_policy", None)),
             "config_id": config, "fault": fault, "fault_triggered": controller.triggered,
-            "repeat_index": repeat, "seed": case.seed, "mode": "live" if adapter else "offline_scripted",
+            "repeat_index": repeat, "seed": case.seed, "environment": {"business_policy_enforcement": enforce_policy, "authorization_enforced": True}, "mode": "live" if adapter else "offline_scripted",
             "status": status, "stop_reason": stop, "quality": "pass" if success else "fail" if grades else "not_evaluable",
             "success": success, "outcome_success": outcome if grades else None,
             "latency_ms": (time.perf_counter()-start)*1000, "cost": 0 if not adapter else None,

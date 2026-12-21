@@ -78,6 +78,12 @@ class Worker:
                 self.store.update(run["id"], status="cancelled")
 
     async def process(self, record):
+        try:
+            await self.process_run(record)
+        except Exception as exc:  # noqa: BLE001 - job boundary must preserve failed jobs
+            self.store.update(record["id"], {**record["payload"], "quality": "not_evaluable", "stop_reason": type(exc).__name__}, "infra_error")
+
+    async def process_run(self, record):
         from agentcrash.benchmark.loader import Scenario
         parent = record["parent_id"]
         if self.store.get(parent)["status"] == "cancelled":
