@@ -1,0 +1,37 @@
+name: Offline acceptance
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.26"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: uv sync --frozen --all-groups
+      - run: uv run alembic upgrade head
+      - run: uv run pytest -q
+      - run: uv run ruff check backend scripts
+      - run: uv run agentcrash validate-benchmark
+      - run: uv run agentcrash demo --offline
+      - working-directory: frontend
+        run: npm ci && npm run lint && npm run build && npx playwright install --with-deps chromium
+      - name: Browser acceptance
+        run: |
+          uv run uvicorn agentcrash.main:app --host 127.0.0.1 --port 8000 > /tmp/agentcrash-api.log 2>&1 &
+          (cd frontend && npm run dev > /tmp/agentcrash-ui.log 2>&1) &
+          for attempt in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:5173 >/dev/null && break
+            sleep 1
+          done
+          cd frontend && node tests/smoke.mjs
