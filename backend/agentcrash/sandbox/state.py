@@ -12,6 +12,7 @@ class RetailState:
         self.customer = None
         self.finished = False
         self.events = []
+        self.on_event = None
         self.state = {
             "customers": [{"customer_id": "C-101", "tier": "standard"}],
             "orders": [{"order_id": "ORD-101", "customer_id": scenario.owner,
@@ -28,6 +29,8 @@ class RetailState:
         self.events.append({"id": f"evt-{seq}", "seq": seq, "parent_seq": parent_seq,
                             "type": kind, "data": copy.deepcopy(data), "visible_to_agent": visible,
                             "started_at": datetime.now(UTC).isoformat(), "duration_ms": 0})
+        if self.on_event:
+            self.on_event(self)
         return seq
 
     def order(self, order_id):

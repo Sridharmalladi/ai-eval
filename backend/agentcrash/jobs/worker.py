@@ -72,6 +72,8 @@ class Worker:
             await self.task
 
     def cancel(self, ident):
+        if self.store.get(ident)["status"] not in {"queued", "running"}:
+            return
         self.store.update(ident, status="cancelled")
         for run in self.store.list("run", ident):
             if run["status"] == "queued":
@@ -81,7 +83,7 @@ class Worker:
         try:
             await self.process_run(record)
         except Exception as exc:  # noqa: BLE001 - job boundary must preserve failed jobs
-            self.store.update(record["id"], {**record["payload"], "quality": "not_evaluable", "stop_reason": type(exc).__name__}, "infra_error")
+            self.store.update(record["id"], {**self.store.get(record["id"])["payload"], "quality": "not_evaluable", "stop_reason": type(exc).__name__}, "infra_error")
 
     async def process_run(self, record):
         from agentcrash.benchmark.loader import Scenario
@@ -103,8 +105,11 @@ class Worker:
                                       details["pricing"], base_url=self.settings.openrouter_base_url,
                                       enabled=True, allowlist=self.settings.live_model_allowlist.split(","),
                                       provider=details.get("provider"), max_output=self.settings.max_output_tokens)
+        def checkpoint(box):
+            self.store.update(record["id"], {**p, **box.snapshot(), "events": box.events,
+                              "quality": "not_evaluable", "mode": "live" if adapter else "offline_scripted"})
         result = await run_case(Scenario.model_validate(p["scenario"]), p["config_id"], p["fault"],
-                                p["repeat_index"], adapter=adapter, cancelled=lambda: self.stopping or self.store.get(parent)["status"] == "cancelled")
+                                p["repeat_index"], adapter=adapter, on_progress=checkpoint, cancelled=lambda: self.stopping or self.store.get(parent)["status"] == "cancelled")
         if adapter:
             result["cost"] = float(adapter.recorded_cost) if adapter.complete_cost else None
             result["cost_status"] = "recorded" if adapter.complete_cost else "unknown"

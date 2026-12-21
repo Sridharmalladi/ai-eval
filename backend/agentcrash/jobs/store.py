@@ -48,6 +48,11 @@ class Store:
             c.execute(update(records).where(records.c.id == ident).values(**values))
         return self.get(ident)
 
+    def claim(self, ident, expected, new_status):
+        with self.engine.begin() as c:
+            result = c.execute(update(records).where(records.c.id == ident, records.c.status == expected).values(status=new_status))
+            return result.rowcount == 1
+
     def interrupt_running(self):
         with self.engine.begin() as c:
             c.execute(update(records).where(records.c.status == "running").values(status="interrupted"))

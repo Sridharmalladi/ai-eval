@@ -66,8 +66,16 @@ class OpenRouterAgent:
             else:
                 self.recorded_cost += Decimal(str(observed))
             message = data["choices"][0]["message"]
-            calls = [ToolCall(id=c["id"], name=c["function"]["name"], arguments=json.loads(c["function"]["arguments"])) for c in message.get("tool_calls", [])]
+            calls = [ToolCall(id=c["id"], name=c["function"]["name"], arguments=parse_arguments(c["function"]["arguments"])) for c in message.get("tool_calls", [])]
             return AgentDecision(message=message.get("content") or "", tool_calls=calls, completed=not calls,
                                  metadata={"model": data.get("model"), "provider": data.get("provider"), "usage": usage, "pricing_snapshot": self.pricing})
         finally:
             await self.budget.settle(reservation, observed)
+
+
+def parse_arguments(raw):
+    try:
+        value = json.loads(raw)
+        return value if isinstance(value, dict) else {"invalid_arguments": "Expected JSON object"}
+    except (json.JSONDecodeError, TypeError):
+        return {"invalid_arguments": "Malformed tool argument JSON"}

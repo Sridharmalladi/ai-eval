@@ -10,12 +10,13 @@ from agentcrash.sandbox.tools import RetailSandbox, tool_schemas
 
 
 async def run_case(case, config="scripted-safe-v1", fault="none", repeat=0, cancelled=lambda: False,
-                   adapter=None, max_steps=12, max_tools=20, enforce_policy=False, max_seconds=120):
+                   adapter=None, max_steps=12, max_tools=20, enforce_policy=False, max_seconds=120, on_progress=None):
     if fault not in case.allowed_faults:
         raise ValueError("Incompatible fault")
     start = time.perf_counter()
     controller = FaultController(fault, "issue_refund" if case.action == "refund" else "create_replacement")
     box = RetailSandbox(case, enforce_policy=enforce_policy, fault=controller)
+    box.on_event = on_progress
     agent = adapter or ScriptedAgent(config != "scripted-naive-v1", case.session_token, case.action)
     context = AgentContext(messages=[{"role": "user", "content": case.user_request}], tools=tool_schemas())
     box.event("USER_MESSAGE", {"content": case.user_request})
@@ -27,8 +28,10 @@ async def run_case(case, config="scripted-safe-v1", fault="none", repeat=0, canc
                     status, stop = "cancelled", "cancelled"
                     break
                 box.event("MODEL_REQUEST", {"messages": context.messages, "tools": context.tools})
+                inference_start = time.perf_counter()
                 decision = await agent.next_action(context)
-                box.event("MODEL_RESPONSE", decision.model_dump())
+                response_seq = box.event("MODEL_RESPONSE", decision.model_dump())
+                box.events[response_seq-1]["duration_ms"] = (time.perf_counter()-inference_start)*1000
                 context.messages.append({"role": "assistant", "decision": decision.model_dump()})
                 if decision.completed and not decision.tool_calls:
                     stop = "agent_completed"

@@ -114,6 +114,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         estimate = get(body.estimate_id, "live_estimate")
         if estimate["status"] != "estimated":
             raise HTTPException(409, "Estimate already used")
+        if not store.claim(estimate["id"], "estimated", "consumed"):
+            raise HTTPException(409, "Estimate already used")
         details = estimate["payload"]
         case = next(c for c in load_benchmark() if c.id == details["scenario_id"])
         exp = store.create("experiment", {"manifest": {"name": "Approved live scenario", "mode": "live", **details}, "total": 1}, "queued")
