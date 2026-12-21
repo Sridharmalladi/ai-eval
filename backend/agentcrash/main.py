@@ -174,7 +174,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def metrics(ident: str):
         get(ident, "experiment")
         items = [r["payload"] for r in store.list("run", ident)]
-        return {"overall": summarize(items), "by_config": {config: summarize([r for r in items if r["config_id"] == config]) for config in CONFIGS}}
+        return {"overall": summarize(items), "by_config": {config: summarize([r for r in items if r["config_id"] == config]) for config in {r["config_id"] for r in items}}}
 
     class CompareRequest(BaseModel):
         experiment_id: str

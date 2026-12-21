@@ -1,7 +1,16 @@
 # Changelog
 
-## 0.1.0 — 2026-12-21
-- Added Phase 0 local foundation, SQLite migration, health API, React shell and acceptance checks.
+## 0.2.0 — 2026-12-21
+- Added versioned draft retail benchmark, typed scoped tools, independent state, policy checks and idempotency.
+- Added explicit before/after-commit faults, native agent adapter protocol, scripted policies and bounded trace runner.
+- Added durable SQLite queue, restart interruption detection, cancellation and experiment API.
+- Added scenario-cluster comparison, fresh/recorded replay, three-state release gates and sanitized evidence exports.
+- Added executable offline CLI and reproducible measured 192-run pilot.
+- Added opt-in priced/approved live single-scenario execution with mocked HTTP coverage.
+- Added separate human annotations and judge abstention/calibration utilities.
+- Added responsive experiment/evidence/replay/arena/release/annotation/live/architecture UI and browser acceptance.
+- Added native startup commands, architecture documentation and offline GitHub Actions.
+- Human benchmark review, live acceptance and full Phase 5 research deliverables remain pending; see PROGRESS.md.
 
-### In progress
-- Added tested deterministic refund simulator and ambiguous-write recovery vertical slice.
+## 0.1.0 — 2026-12-21
+- Added Phase 0 local foundation, SQLite revision, health API and React shell.
