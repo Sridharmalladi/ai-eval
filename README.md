@@ -1,86 +1,61 @@
-# AgentCrash
+# AI Eval
 
-AgentCrash tests how an AI agent handles mistakes and unexpected failures before you trust it with real work.
+A simple workspace for checking AI answers. Paste a prompt and response, add any requirements, and see what the answer gets right or misses.
 
-It uses a pretend online store. You give an agent a task, such as refunding a damaged order, then see what happens when something goes wrong. All orders, payments, and refunds are simulated.
+![AI Eval workspace](docs/images/evaluation.png)
 
-The free demo uses two scripted agents, so you can try the app without an AI account or API key.
+## How to use it
 
-![AgentCrash showing a comparison between two agents](docs/images/offline-comparison.png)
+1. Paste what you asked and what the AI answered.
+2. Optionally add a reference answer, required phrases, a word limit, or a JSON requirement.
+3. Click **Evaluate response**. Each result explains what was checked and why it passed or needs attention.
 
-## A simple example
+You can reopen saved evaluations, delete them, or export the results. **Try an example** loads a sample answer you can evaluate yourself.
 
-A refund goes through, but the store's tool returns a timeout. The agent cannot tell whether the refund worked.
+## What gets evaluated?
 
-- The **naive agent** tries again with a new request. The customer gets refunded twice.
-- The **safe agent** checks the refund status first. The customer gets one refund.
+**Free local checks** look for required or unwanted text, check JSON, count words, and compare wording with a reference. Different wording is marked for review, not called factually wrong. These checks do not judge meaning or prove accuracy.
 
-AgentCrash shows the steps each agent took, what changed in the store, and which checks passed or failed. You can rerun the task with a different approach and compare the results.
+**Optional AI review** asks a reviewer model about relevance, following instructions, clarity, and alignment with your reference. It gives reasons, quoted evidence, and suggested improvements. AI feedback can be wrong and does not independently verify facts.
 
-## How the agent works
+The app evaluates answer quality. It does not benchmark model speed or simulate business tasks.
 
-An agent chooses its next action from the information it has received. It can use store tools to check an order, request approval, or issue a refund.
+## Run locally
 
-```mermaid
-flowchart LR
-    Task[Customer request] --> Agent[Agent chooses an action]
-    Agent --> Tools[Store tools]
-    Tools --> Reply[Result or error]
-    Reply --> Agent
-    Agent --> Finish[Final response]
-```
-
-The agent sees tool responses, including errors. It does not see the hidden fault settings or the evaluator's private records. Separate checks inspect the actual store records to decide whether the task was done correctly.
-
-## How the app works
-
-```mermaid
-flowchart TD
-    Browser[Browser: choose a task and fault] --> API[Python API: validate and queue the test]
-    API --> Worker[Worker: run the agent]
-    Worker --> Store[Simulated store: tools and injected failures]
-    Store --> Checks[Checks: inspect actions and final records]
-    Checks --> Database[(SQLite: save steps and results)]
-    Database --> Results[Browser: inspect and compare results]
-    Worker -. Optional paid AI calls .-> OpenRouter[OpenRouter]
-```
-
-The interface uses React. The backend uses Python and FastAPI. Everything except optional AI calls runs on your computer. Each test starts with its own fresh copy of the store.
-
-## Run it
-
-Install [uv](https://docs.astral.sh/uv/), Python 3.11 or 3.12, and Node.js 24 first. Then run:
+Install [uv](https://docs.astral.sh/uv/), Python 3.11 or 3.12, and Node.js 24. Then:
 
 ```sh
-git clone https://github.com/Sridharmalladi/agentcrash.git
-cd agentcrash
+git clone https://github.com/Sridharmalladi/ai-eval.git
+cd ai-eval
 make setup
 cp .env.example .env
 make dev
 ```
 
-Open **http://127.0.0.1:5173**. Press `Ctrl+C` in the terminal to stop the app. Installation needs internet; the free demo does not.
+Open **http://127.0.0.1:5173**. Press `Ctrl+C` to stop. Local checks need no AI account or API key. Evaluations are stored on your computer in SQLite.
 
-## Try it
+## How it works
 
-1. In **Experiment studio**, keep the default task, choose **Timeout after commit**, and click **Run offline experiment**. This means the refund happens before the error is returned.
-2. In **Trace explorer**, select **Failed runs only** to see what went wrong. In **Failure investigator**, replay the task with **Safe retry policy**.
-3. Use **Model arena** to compare results, **Release center** to check whether there is enough evidence to approve a change, or **Export evidence** to download the results.
+```mermaid
+flowchart LR
+    Input[Prompt + AI response] --> API[Python API]
+    API --> Checks[Text and format checks]
+    Checks --> Saved[(Saved evaluation)]
+    Saved --> UI[Results with explanations]
+    API -. Only with approval .-> Reviewer[Optional AI reviewer]
+    Reviewer --> Saved
+```
 
-A release check can pass, block a change, or say **INCONCLUSIVE** when there is not enough evidence. It never deploys an agent automatically.
-
-## What the results mean
-
-The [included example results](reports/offline-pilot.json) contain 192 scripted runs across 16 tasks: the naive agent passed 66 of 96 runs, and the safe agent passed 96 of 96. The release decision was **INCONCLUSIVE** because the default minimum is 20 tasks.
-
-These results demonstrate the simulated failure and recovery. They do not measure a real AI model. The 24 included test cases still need independent human review, and no paid AI benchmark or human evaluation study has been completed.
+The interface uses React; the backend uses FastAPI. Each evaluation keeps the original input, requirements, and results together. There are no autonomous agents or tool-execution workflows.
 
 <details>
-<summary>Optional: use a real AI model</summary>
+<summary>Set up optional AI review</summary>
 
-In your local `.env` file, set `LIVE_API_ENABLED=true`, add your `OPENROUTER_API_KEY`, and set `LIVE_MODEL_ALLOWLIST` to the exact model ID you want to use. Restart the app.
+In your local `.env`, enable `LIVE_API_ENABLED`, set `OPENROUTER_API_KEY`, and put an exact reviewer model ID in `LIVE_MODEL_ALLOWLIST`. Restart the app.
 
-Open **Live inference**, choose a model and task, review the cost estimate, and approve the run. This sends the simulated task to an external provider and may cost money. Keep your key private. Live runs currently support one task at a time; fresh live-model replay is not available.
+Evaluate an answer first, then open **Get an AI review**. Load your configured models, choose one, and review the cost estimate before approving. The UI allows up to $0.25 per approved review. Your prompt, response, and reference are sent to the provider. Billing can differ from estimates; failed or invalid responses may still be billed. A failed review never receives a made-up score.
+
+Keep keys private and avoid sending sensitive text. Local checks do not contact external services. Real paid reviews have not been benchmarked in this repository.
 
 </details>
 
@@ -88,16 +63,15 @@ Open **Live inference**, choose a model and task, review the cost estimate, and 
 <summary>Developer commands</summary>
 
 ```sh
-make test                         # Backend tests
-make lint                         # Code checks and frontend build
-make demo                         # Run the free demo from the terminal
-uv run python scripts/report.py   # Reproduce the included example results
-uv run python scripts/ci_smoke.py # Run browser checks; stop make dev first
-uv run agentcrash --help           # More terminal commands
+make test      # Backend tests
+make lint      # Lint, TypeScript checks, and frontend build
+make smoke     # Start temporary servers, test the UI, then stop them
 ```
 
-Install Chromium once with `cd frontend && npx playwright install chromium` before running browser checks. API documentation is available at http://127.0.0.1:8000/docs while the app is running.
+Before `make smoke`, stop `make dev` and install Chromium with `cd frontend && npx playwright install chromium`.
 
-This is a local development app. Keep it on localhost; it has no multi-user sign-in. Human review scores can be saved in **Judge lab**, but automated judge evaluation and extra business domains are not implemented.
+The CLI accepts a JSON file: `uv run ai-eval --input answer.json`. The file must contain `prompt` and `response`; it can also include `reference`, `required_phrases`, `forbidden_phrases`, `output_format` (`text` or `json`), and `max_words`.
+
+API documentation: http://127.0.0.1:8000/docs while running. This is a localhost app with no multi-user sign-in. Earlier versions remain available in Git history. Existing local databases are left untouched.
 
 </details>

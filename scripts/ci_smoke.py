@@ -52,7 +52,7 @@ def main():
                     sys.executable,
                     "-m",
                     "uvicorn",
-                    "agentcrash.main:app",
+                    "ai_eval.main:app",
                     "--host",
                     "127.0.0.1",
                     "--port",

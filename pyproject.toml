@@ -1,25 +1,17 @@
 [project]
-name = "agentcrash"
-version = "0.1.0"
+name = "ai-eval"
+version = "1.0.0"
 requires-python = ">=3.11,<3.13"
-dependencies = [
-    "fastapi",
-    "uvicorn",
-    "pydantic-settings",
-    "sqlalchemy>=2",
-    "alembic",
-    "pyyaml>=6.0.5",
-    "httpx>=0.29.0",
-]
+dependencies = ["fastapi", "uvicorn", "pydantic-settings", "sqlalchemy>=2", "httpx>=0.29.0"]
 [project.scripts]
-agentcrash = "agentcrash.cli:main"
+ai-eval = "ai_eval.cli:main"
 [dependency-groups]
-dev = ["pytest", "httpx", "ruff"]
+dev = ["pytest", "ruff"]
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
-packages = ["backend/agentcrash"]
+packages = ["backend/ai_eval"]
 [tool.pytest.ini_options]
 pythonpath = ["backend"]
 [tool.ruff]

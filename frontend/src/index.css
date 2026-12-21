@@ -3,10 +3,10 @@
 }
 :root {
   font-family: "Avenir Next", Avenir, system-ui, sans-serif;
-  color: #253349;
-  background: #f1f4f8;
+  color: #26354a;
+  background: #f4f6f9;
   font-synthesis: none;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 body {
   margin: 0;
@@ -21,23 +21,25 @@ button,
 a,
 input,
 select,
-textarea {
+textarea,
+summary {
   outline-offset: 4px;
 }
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible {
-  outline: 3px solid #3176ce;
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #315e91;
 }
 button {
   cursor: pointer;
 }
 button:disabled {
   opacity: 0.5;
-  cursor: wait;
+  cursor: default;
 }
 a {
-  color: #245b9e;
+  color: #315e91;
 }

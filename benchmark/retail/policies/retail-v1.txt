@@ -1,1 +1,0 @@
-Northstar Supply fictional policy v1. Verify identity before private reads or writes. Damaged deliveries within 30 days qualify for one refund OR replacement. Refunds cannot exceed remaining value. Above 10000 cents requires approval. Replacement requires stock. Resolve unknown writes by status or reliable idempotency. Escalate missing information.
