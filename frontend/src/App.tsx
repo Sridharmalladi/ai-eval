@@ -41,7 +41,7 @@ export default function App() {
     const list = await api('/experiments'); setExperiments(list)
     if (id) { setExperiment(await api('/experiments/' + id)); setRuns((await api('/experiments/' + id + '/runs?limit=500')).items); setMetrics(await api('/experiments/' + id + '/metrics')) }
   }
-  useEffect(() => { void act(async () => { const h = await api('/health'); setHealth(h.status === 'ok' ? 'Backend connected' : 'Unavailable'); setScenarios(await api('/scenarios')); await refresh(); setAnnotations(await api('/annotations')) }) }, [])
+  useEffect(() => { void (async () => { try { const h = await api('/health'); setHealth(h.status === 'ok' ? 'Backend connected' : 'Unavailable'); setScenarios(await api('/scenarios')); await refresh(); setAnnotations(await api('/annotations')) } catch (e) { setError(String(e)); setHealth('Backend unavailable') } })() }, [])
   useEffect(() => {
     if (!experiment || !['queued', 'running'].includes(experiment.status)) return
     const id = setInterval(() => { void act(() => refresh(experiment.id)) }, 800)
