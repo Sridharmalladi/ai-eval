@@ -19,7 +19,7 @@ from agentcrash.jobs.worker import CONFIGS, Manifest, Worker, matrix
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     store = Store(settings.database_url)
-    worker = Worker(store, settings.max_concurrent_runs)
+    worker = Worker(store, settings.max_concurrent_runs, settings)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -63,8 +63,64 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return [{"id": c, "mode": "offline", "harness": "safe_retry" if "safe" in c else "naive"} for c in CONFIGS]
 
     @app.get("/api/models")
-    def models():
-        return {"models": [], "live_api_enabled": settings.live_api_enabled, "message": "Configure an allowlisted model for explicit live calls"}
+    async def models():
+        if not settings.live_api_enabled:
+            return {"models": [], "live_api_enabled": False, "message": "Enable live mode and configure an allowlist to discover models"}
+        import httpx
+
+        from agentcrash.agents.openrouter import discover_models
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                found = await discover_models(client, settings.openrouter_base_url)
+            allowlist = settings.live_model_allowlist.split(",")
+            return {"live_api_enabled": True, "models": [m for m in found if m["id"] in allowlist]}
+        except (httpx.HTTPError, ValueError) as exc:
+            raise HTTPException(502, "Model discovery failed") from exc
+
+    class LiveEstimate(BaseModel):
+        scenario_id: str
+        model_id: str
+        provider: str | None = None
+        budget_usd: float = Field(gt=0, le=10)
+
+    @app.post("/api/live/estimate")
+    async def live_estimate(body: LiveEstimate):
+        if not settings.live_api_enabled or not settings.openrouter_api_key.get_secret_value():
+            raise HTTPException(422, "Live mode and backend API key required")
+        case = next((c for c in load_benchmark() if c.id == body.scenario_id), None)
+        if not case:
+            raise HTTPException(422, "Unknown scenario")
+        available = await models()
+        model = next((m for m in available["models"] if m["id"] == body.model_id), None)
+        if not model:
+            raise HTTPException(422, "Model must be allowlisted, priced and support tools")
+        from decimal import Decimal
+        pricing = model["pricing"]
+        reservation = 12 * (Decimal(pricing["prompt"]) * 64000 + Decimal(pricing["completion"]) * settings.max_output_tokens)
+        if reservation > Decimal(str(body.budget_usd)):
+            raise HTTPException(422, f"Budget below conservative reservation {reservation}")
+        return store.create("live_estimate", {**body.model_dump(), "pricing": pricing,
+                            "reservation_usd": float(reservation), "model_call_limit": 12,
+                            "warning": "Scenario content is sent to the configured model provider. Billing may differ from estimates."}, "estimated")
+
+    class LiveApproval(BaseModel):
+        estimate_id: str
+        approved: bool
+
+    @app.post("/api/live/run", status_code=202)
+    def live_run(body: LiveApproval):
+        if not body.approved or not settings.live_api_enabled:
+            raise HTTPException(422, "Explicit live approval required")
+        estimate = get(body.estimate_id, "live_estimate")
+        if estimate["status"] != "estimated":
+            raise HTTPException(409, "Estimate already used")
+        details = estimate["payload"]
+        case = next(c for c in load_benchmark() if c.id == details["scenario_id"])
+        exp = store.create("experiment", {"manifest": {"name": "Approved live scenario", "mode": "live", **details}, "total": 1}, "queued")
+        store.create("run", {"scenario": case.model_dump(), "config_id": details["model_id"], "fault": "none", "repeat_index": 0, "live": details}, "queued", exp["id"])
+        store.update(estimate["id"], status="consumed")
+        worker.wakeup.set()
+        return exp
 
     @app.post("/api/experiments/estimate")
     def estimate(manifest: Manifest):

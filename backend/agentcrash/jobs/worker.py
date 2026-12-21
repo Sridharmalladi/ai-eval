@@ -42,8 +42,10 @@ def matrix(manifest):
 
 
 class Worker:
-    def __init__(self, store, concurrency=2):
+    def __init__(self, store, concurrency=2, settings=None):
         self.store = store
+        self.settings = settings
+        self.budgets = {}
         self.concurrency = concurrency
         self.task = None
         self.wakeup = asyncio.Event()
@@ -82,8 +84,25 @@ class Worker:
             return
         p = record["payload"]
         self.store.update(record["id"], status="running")
+        adapter = None
+        if p.get("live"):
+            from agentcrash.agents.openrouter import OpenRouterAgent
+            from agentcrash.experiments.budget import Budget
+            details = p["live"]
+            if not self.settings or not self.settings.live_api_enabled:
+                self.store.update(record["id"], {**p, "quality": "not_evaluable", "stop_reason": "live_disabled"}, "infra_error")
+                return
+            budget = self.budgets.setdefault(parent, Budget(details["budget_usd"]))
+            adapter = OpenRouterAgent(details["model_id"], self.settings.openrouter_api_key.get_secret_value(), budget,
+                                      details["pricing"], base_url=self.settings.openrouter_base_url,
+                                      enabled=True, allowlist=self.settings.live_model_allowlist.split(","),
+                                      provider=details.get("provider"), max_output=self.settings.max_output_tokens)
         result = await run_case(Scenario.model_validate(p["scenario"]), p["config_id"], p["fault"],
-                                p["repeat_index"], cancelled=lambda: self.stopping or self.store.get(parent)["status"] == "cancelled")
+                                p["repeat_index"], adapter=adapter, cancelled=lambda: self.stopping or self.store.get(parent)["status"] == "cancelled")
+        if adapter:
+            result["cost"] = float(adapter.recorded_cost) if adapter.complete_cost else None
+            result["cost_status"] = "recorded" if adapter.complete_cost else "unknown"
+            result["pricing_snapshot"] = p["live"]["pricing"]
         self.store.update(record["id"], result, result["status"])
 
     async def loop(self):
