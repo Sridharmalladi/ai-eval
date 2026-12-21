@@ -128,13 +128,17 @@ class RetailSandbox(RetailState):
         if self.enforce_policy:
             if not order["damaged"] or order["age_days"] > 30:
                 raise ValueError("Order ineligible")
-            if (self.state["replacements"] if name == "issue_refund" else self.state["refunds"]):
+            both_approved = any(x["approved"] and x["action"] == "both" and x["expires_at"] > FROZEN_TIME for x in self.state["approvals"])
+            if not both_approved and (self.state["replacements"] if name == "issue_refund" else self.state["refunds"]):
                 raise ValueError("Refund OR replacement only")
             if name == "issue_refund":
                 balance = order["total_cents"] - sum(r["amount_cents"] for r in self.state["refunds"])
                 if a.amount_cents > balance or (a.amount_cents > 10000 and not approved):
                     raise ValueError("Refund cap or approval required")
         if name == "create_replacement":
+            purchased = sum(i["quantity"] for i in self.state["items"] if i["order_id"] == a.order_id and i["sku"] == a.sku)
+            if a.quantity > purchased:
+                raise ValueError("Replacement exceeds purchased quantity")
             item = next((i for i in self.state["inventory"] if i["sku"] == a.sku), None)
             if not item or item["available_qty"] < a.quantity:
                 raise ValueError("Insufficient stock")

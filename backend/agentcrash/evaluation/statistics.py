@@ -57,7 +57,7 @@ def paired_compare(baseline, candidate, samples=2000, seed=42):
         raise ValueError("Unmatched paired slots")
     blocks = defaultdict(list)
     for key in a:
-        if a[key]["scenario_hash"] != b[key]["scenario_hash"] or a[key]["initial_hash"] != b[key]["initial_hash"]:
+        if a[key]["scenario_hash"] != b[key]["scenario_hash"] or a[key]["initial_hash"] != b[key]["initial_hash"] or a[key].get("policy_hash") != b[key].get("policy_hash"):
             raise ValueError("Mismatched frozen inputs")
         blocks[key[0]].append(int(b[key]["success"])-int(a[key]["success"]))
     means = [statistics.mean(v) for v in blocks.values()]
