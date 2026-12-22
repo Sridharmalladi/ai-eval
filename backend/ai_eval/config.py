@@ -10,3 +10,4 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     live_model_allowlist: str = ""
     max_output_tokens: int = Field(default=1600, ge=100, le=4000)
+    max_answer_tokens: int = Field(default=800, ge=100, le=2000)

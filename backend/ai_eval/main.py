@@ -4,12 +4,17 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 from fastapi import FastAPI, HTTPException, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from ai_eval import reviewer
+from ai_eval.auto_api import router as automatic_router
 from ai_eval.config import Settings
 from ai_eval.evaluator import evaluate
+from ai_eval.provider import Provider
+from ai_eval.run_service import RunService
 from ai_eval.schemas import EvaluationInput
 from ai_eval.storage import Store
 
@@ -17,14 +22,33 @@ from ai_eval.storage import Store
 def create_app(settings=None):
     settings = settings or Settings()
     store = Store(settings.database_url)
+    provider = Provider(settings)
+    service = RunService(store, provider, settings)
 
     @asynccontextmanager
     async def lifespan(app):
+        store.interrupt_runs()
         yield
+        await service.close()
         store.engine.dispose()
 
     app = FastAPI(title="AI Eval", version="1.0.0", lifespan=lifespan)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, exc):
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": [
+                    {"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]}
+                    for e in exc.errors()
+                ]
+            },
+        )
+
     app.state.store = store
+    app.state.service = service
+    app.include_router(automatic_router(store, provider, service, settings))
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
@@ -47,11 +71,16 @@ def create_app(settings=None):
             and bool(settings.openrouter_api_key.get_secret_value()),
         }
 
-    @app.post("/api/evaluations", status_code=201)
+    @app.post(
+        "/api/evaluations",
+        status_code=201,
+        tags=["Legacy text checks"],
+        deprecated=True,
+    )
     def create(data: EvaluationInput):
         return store.save(evaluate(data))
 
-    @app.get("/api/evaluations")
+    @app.get("/api/evaluations", tags=["Legacy text checks"], deprecated=True)
     def history():
         return [
             {
@@ -64,17 +93,24 @@ def create_app(settings=None):
             for r in store.list()
         ]
 
-    @app.get("/api/evaluations/{ident}")
+    @app.get("/api/evaluations/{ident}", tags=["Legacy text checks"], deprecated=True)
     def detail(ident: str):
         return get(ident)
 
-    @app.delete("/api/evaluations/{ident}", status_code=204)
+    @app.delete(
+        "/api/evaluations/{ident}",
+        status_code=204,
+        tags=["Legacy text checks"],
+        deprecated=True,
+    )
     def remove(ident: str):
         if not store.delete(ident):
             raise HTTPException(404, "Evaluation not found")
         return Response(status_code=204)
 
-    @app.get("/api/evaluations/{ident}/export")
+    @app.get(
+        "/api/evaluations/{ident}/export", tags=["Legacy text checks"], deprecated=True
+    )
     def export(ident: str):
         return Response(
             json.dumps(get(ident), indent=2),
@@ -94,7 +130,7 @@ def create_app(settings=None):
         if not review_enabled():
             return {"enabled": False, "models": []}
         try:
-            return {"enabled": True, "models": await reviewer.models(settings)}
+            return {"enabled": True, "models": await provider.catalog()}
         except (httpx.HTTPError, ValueError, KeyError) as exc:
             raise HTTPException(
                 502, "Could not load available reviewer models"
@@ -104,7 +140,11 @@ def create_app(settings=None):
         model_id: str = Field(max_length=200)
         budget_usd: float = Field(gt=0, le=5)
 
-    @app.post("/api/evaluations/{ident}/review-estimate")
+    @app.post(
+        "/api/evaluations/{ident}/review-estimate",
+        tags=["Legacy text checks"],
+        deprecated=True,
+    )
     async def estimate(ident: str, body: EstimateInput):
         result = get(ident)
         if not review_enabled():
@@ -113,7 +153,7 @@ def create_app(settings=None):
             )
         available = await models()
         model = next((m for m in available["models"] if m["id"] == body.model_id), None)
-        if not model:
+        if not model or not model["can_judge"]:
             raise HTTPException(422, "Choose a configured model with known pricing")
         data = EvaluationInput.model_validate(result["input"])
         request = reviewer.request_body(data, body.model_id, settings.max_output_tokens)
@@ -142,7 +182,11 @@ def create_app(settings=None):
         estimate_id: str
         approved: bool
 
-    @app.post("/api/evaluations/{ident}/ai-review")
+    @app.post(
+        "/api/evaluations/{ident}/ai-review",
+        tags=["Legacy text checks"],
+        deprecated=True,
+    )
     async def review(ident: str, body: Approval):
         result = get(ident)
         if not body.approved or not review_enabled():

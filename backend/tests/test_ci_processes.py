@@ -29,3 +29,16 @@ def test_ci_readiness_rejects_dead_server():
 
     with pytest.raises(RuntimeError, match="exited"):
         helpers["wait_ready"]("http://127.0.0.1:1", process, timeout=0.1)
+
+
+def test_ci_refuses_to_use_a_port_owned_by_an_existing_app():
+    import socket
+
+    import pytest
+
+    helpers = runpy.run_path(str(Path("scripts/ci_smoke.py")))
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        with pytest.raises(RuntimeError, match="already in use"):
+            helpers["ensure_port_free"](listener.getsockname()[1])
